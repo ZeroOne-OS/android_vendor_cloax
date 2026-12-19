@@ -21,6 +21,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageManager;
 import android.content.pm.PackageManagerInternal;
 import android.content.pm.ParceledListSlice;
 import android.content.pm.ResolveInfo;
@@ -59,6 +60,7 @@ public class AxDualAppsService extends SystemService {
     private AxDualAppsWmHelper mWmHelper;
     private AxDualUserHelper mUserHelper;
     private AxDualAppsConfig mConfig;
+    private final AxDualPermissionSync mPermissionSync = new AxDualPermissionSync();
     private final Object mLock = new Object();
 
     public AxDualAppsService(Context context) {
@@ -95,6 +97,8 @@ public class AxDualAppsService extends SystemService {
                 this.mConfig.setAppOpsService(appOps);
             }
             sanitizeDualSpacePackages();
+        } else if (phase == PHASE_BOOT_COMPLETED) {
+            this.mPermissionSync.start();
         }
     }
 
@@ -154,7 +158,12 @@ public class AxDualAppsService extends SystemService {
     }
 
     public int installApp(String packageName, int callingUid) {
-        return this.mUserHelper != null ? this.mUserHelper.installApp(packageName, callingUid) : 0;
+        int result = this.mUserHelper != null ? this.mUserHelper.installApp(packageName, callingUid) : 0;
+        if (result == PackageManager.INSTALL_SUCCEEDED) {
+            // The clone starts without runtime permissions: give it the ones the original holds
+            this.mPermissionSync.syncPackage(packageName);
+        }
+        return result;
     }
 
     public void uninstallApp(String packageName, int callingUid, IAxDualAppsReceiver receiver) {
