@@ -157,21 +157,7 @@ public class AxDualAppsManager {
     }
 
     public static boolean isDualAppsUserId(int userId) {
-        if (userId == 0) {
-            return false;
-        }
-        if (userId == DUAL_APPS_USER_ID) {
-            return true;
-        }
-        IActivityManager am = getService();
-        if (am == null) {
-            return false;
-        }
-        try {
-            return am.isCloneProfile(userId);
-        } catch (RemoteException e) {
-            return false;
-        }
+        return userId == DUAL_APPS_USER_ID;
     }
 
     public static int getDualAppsUserId() {

@@ -344,7 +344,9 @@ public class AxDualAppsService extends SystemService {
     }
 
     public boolean installBlocked(String packageName, int callingUid, int targetUserId, UserInfo userInfo) {
-        if (!userInfo.isCloneProfile()) {
+        // The system's own clone profile needs its system apps: NFC, the phone and Play services open a
+        // context for every profile and crash when they are not installed in it
+        if (userInfo.id != DUAL_APPS_USER_ID || !userInfo.isCloneProfile()) {
             return false;
         }
         if (targetUserId != 0 && targetUserId != -1 && targetUserId != userInfo.id) {

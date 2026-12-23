@@ -140,8 +140,10 @@ public class AxDualUserHelper {
         }
         long identity = Binder.clearCallingIdentity();
         try {
+            // Only the space of Dual Apps. A clone profile with another id belongs to the system's own
+            // "Cloned apps", and has to be left as the system made it.
             for (UserInfo info : ums.getProfiles(0, false)) {
-                if (info.isCloneProfile()) {
+                if (info.id == DUAL_APPS_USER_ID && info.isCloneProfile()) {
                     return info;
                 }
             }
@@ -219,11 +221,7 @@ public class AxDualUserHelper {
 
     public int getCloneProfileId() {
         UserManagerService ums = UserManagerService.getInstance();
-        if (ums == null) {
-            return -10000;
-        }
-        UserInfo cloneProfile = ums.getCloneProfile();
-        return cloneProfile != null ? cloneProfile.id : -10000;
+        return ums != null && ums.isCloneUser(DUAL_APPS_USER_ID) ? DUAL_APPS_USER_ID : -10000;
     }
 
     public boolean hasDualFlags(int flags) {
@@ -261,11 +259,7 @@ public class AxDualUserHelper {
     }
 
     public boolean isDualAppsUserId(int userId) {
-        if (userId == DUAL_APPS_USER_ID) {
-            return true;
-        }
-        UserManagerService ums = UserManagerService.getInstance();
-        return ums != null && ums.isCloneUser(userId);
+        return userId == DUAL_APPS_USER_ID;
     }
 
     public boolean isDualSpaceExists() {
