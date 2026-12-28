@@ -34,6 +34,7 @@ import android.text.TextUtils;
 
 import com.android.internal.R;
 import com.android.internal.dualapps.IAxDualAppsReceiver;
+import com.android.internal.os.BackgroundThread;
 import com.android.server.LocalServices;
 import com.android.server.SystemService;
 import com.android.server.appop.AppOpsService;
@@ -62,6 +63,9 @@ public class AxDualAppsService extends SystemService {
     private AxDualAppsConfig mConfig;
     private final AxDualPermissionSync mPermissionSync = new AxDualPermissionSync();
     private final Object mLock = new Object();
+
+    /** The package that apps load their WebView from, or null until the system has chosen one. */
+    private volatile String mWebViewPackage;
 
     public AxDualAppsService(Context context) {
         super(context);
@@ -365,6 +369,25 @@ public class AxDualAppsService extends SystemService {
     public void onDualSpaceInitialized() {
         if (this.mUserHelper != null) {
             this.mUserHelper.onDualSpaceInitialized();
+        }
+        BackgroundThread.getHandler().post(this::installWebViewInDualSpace);
+    }
+
+    /**
+     * Called at every boot and whenever another WebView is chosen or updated.
+     *
+     * The caller holds the lock of the WebView service, so the package manager is asked later.
+     */
+    public void onWebViewProviderChanged(String packageName) {
+        this.mWebViewPackage = packageName;
+        BackgroundThread.getHandler().post(this::installWebViewInDualSpace);
+    }
+
+    /** Without this, every clone that opens a web page or a web login fails. */
+    private void installWebViewInDualSpace() {
+        String packageName = this.mWebViewPackage;
+        if (packageName != null && isDualSpaceExists()) {
+            this.mUserHelper.installSystemComponent(packageName);
         }
     }
 

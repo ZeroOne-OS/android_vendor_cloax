@@ -25,6 +25,7 @@ import android.content.Intent;
 import android.content.pm.IPackageDeleteObserver;
 import android.content.pm.IPackageManager;
 import android.content.pm.PackageManager;
+import android.content.pm.PackageManagerInternal;
 import android.content.pm.UserInfo;
 import android.os.Binder;
 import android.os.Bundle;
@@ -39,6 +40,7 @@ import com.android.internal.app.IAppOpsCallback;
 import com.android.internal.dualapps.IAxDualAppsReceiver;
 import com.android.server.LocalServices;
 import com.android.server.pm.UserManagerService;
+import com.android.server.pm.pkg.PackageStateInternal;
 import com.android.server.storage.DeviceStorageMonitorInternal;
 
 import java.io.FileDescriptor;
@@ -253,6 +255,33 @@ public class AxDualUserHelper {
                 appOpsInternal.setModeFromPermissionPolicy(OP_DUAL_APPS, callingUid, packageName, AppOpsManager.MODE_IGNORED, (IAppOpsCallback) null);
             }
             throw e.rethrowFromSystemServer();
+        } finally {
+            Binder.restoreCallingIdentity(identity);
+        }
+    }
+
+    /**
+     * Installs a package that the clones rely on. It is not a clone itself, so the list of enabled
+     * apps stays as it is.
+     */
+    void installSystemComponent(String packageName) {
+        PackageManagerInternal pmInternal = LocalServices.getService(PackageManagerInternal.class);
+        IPackageManager pm = AppGlobals.getPackageManager();
+        if (pmInternal == null || pm == null) {
+            return;
+        }
+        long identity = Binder.clearCallingIdentity();
+        try {
+            PackageStateInternal state = pmInternal.getPackageStateInternal(packageName);
+            if (state == null || state.getUserStateOrDefault(DUAL_APPS_USER_ID).isInstalled()) {
+                return;
+            }
+            int result = pm.installExistingPackageAsUser(packageName, DUAL_APPS_USER_ID,
+                    PackageManager.INSTALL_ALL_WHITELIST_RESTRICTED_PERMISSIONS,
+                    PackageManager.INSTALL_REASON_UNKNOWN, null);
+            Slog.i(TAG, "installed " + packageName + " in the dual space: " + result);
+        } catch (Exception e) {
+            Slog.e(TAG, "cannot install " + packageName + " in the dual space", e);
         } finally {
             Binder.restoreCallingIdentity(identity);
         }
